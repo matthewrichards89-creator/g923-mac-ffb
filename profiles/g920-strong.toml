@@ -1,0 +1,63 @@
+# g923-mac-ffb — configuración del daemon FFB
+# Edita estos valores y el daemon los recarga automáticamente (cada 5s).
+
+[ffb]
+global_gain = 1.0          # perfil fuerte; steering principal sigue limitado
+update_hz = 15             # tasa de actualización del daemon en Hz
+
+[ffb.spring]
+base = 2000                # fuerza de autocentrado con el camión parado
+per_kmh = 150              # cuánto sube el spring por cada km/h
+max = 18000                # máximo spring (alcanzado a ~107 km/h)
+threshold = 1500           # solo re-enviar si cambió más que esto
+
+[ffb.damper]
+base = 1000                # amortiguamiento base (anti-oscillation)
+per_kmh = 80               # cuánto sube por cada km/h
+max = 10000                # máximo damper
+threshold = 1000           # solo re-enviar si cambió más que esto
+
+[ffb.lateral]
+gain = 2000                # intensidad de fuerza lateral en curvas
+max = 10000                # máximo (previene rebotes violentos)
+smoothing = 0.3            # suavizado (0.0 = sin filtro, 0.9 = muy suave)
+deadzone = 300             # fuerza mínima para activar lateral
+threshold = 500            # solo re-enviar si cambió más que esto
+
+[ffb.vibration]
+enabled = true             # habilitar vibración del motor por RPM
+rpm_gain = 1.0             # intensidad máxima del generador de vibración
+idle_amplitude = 2500      # vibración fuerte en idle
+max_amplitude = 15000      # límite fuerte motor + carretera (máximo seguro de prueba)
+
+[ffb.surface]
+enabled = true             # baches, bordillos y textura por suspensión
+bump_gain = 1.0            # intensidad máxima del detector de baches
+bump_duration_ms = 80      # duración de cada pulso de bache
+bump_threshold = 0.010     # subir si pulsa en carretera lisa
+                           # subir si sientes pulsos en carretera lisa (0.03–0.05)
+                           # bajar si no sientes baches reales (0.005–0.01)
+texture_gain = 50000       # textura continua muy marcada
+texture_threshold = 0.0015 # ignora ruido pequeño de telemetría
+texture_max = 10000        # límite fuerte de vibración de carretera
+
+[ffb.impacts]
+enabled = true             # golpe al aterrizar después de perder contacto
+landing_gain = 7500
+landing_max = 15000
+
+[ffb.collisions]
+enabled = true             # infiere choques por cambios bruscos de aceleración
+jerk_threshold = 1.0       # alto para evitar falsos positivos
+gain = 6000
+max = 15000
+
+[ffb.braking]
+enabled = true             # añade peso y un pulso pequeño al frenar
+damper_gain = 3500
+pulse_gain = 6000
+
+[ffb.weight]
+enabled = true             # FFB más pesado con carga, más ligero vacío
+reference_mass = 20000     # kg de referencia (a esta carga, multiplicador ≈ 1.5)
+max_multiplier = 1.8       # tope del multiplicador con carga muy pesada

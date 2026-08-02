@@ -2,7 +2,7 @@
 # Edita estos valores y el daemon los recarga automáticamente (cada 5s).
 
 [ffb]
-global_gain = 2.0          # multiplicador global de todas las fuerzas (0.0–2.0)
+global_gain = 1.0          # perfil conservador recomendado para la primera prueba
 update_hz = 15             # tasa de actualización del daemon en Hz
 
 [ffb.spring]
@@ -26,17 +26,36 @@ threshold = 500            # solo re-enviar si cambió más que esto
 
 [ffb.vibration]
 enabled = true             # habilitar vibración del motor por RPM
-rpm_gain = 0.5             # intensidad de la vibración
-idle_amplitude = 500       # vibración en idle (motor encendido, parado)
-max_amplitude = 3000       # vibración máxima a RPM alto
+rpm_gain = 0.35            # intensidad suave de la vibración
+idle_amplitude = 450       # vibración en idle
+max_amplitude = 2600       # límite combinado motor + carretera
 
 [ffb.surface]
-enabled = false             # habilitar baches por deflexión de suspensión
-bump_gain = 0.5            # intensidad de los baches
-bump_duration_ms = 120     # duración de cada pulso de bache
-bump_threshold = 0.05     # cambio mínimo en suspensión para disparar bache
+enabled = true             # baches, bordillos y textura por suspensión
+bump_gain = 0.30           # intensidad conservadora del detector de baches
+bump_duration_ms = 80      # duración de cada pulso de bache
+bump_threshold = 0.010     # subir si pulsa en carretera lisa
                            # subir si sientes pulsos en carretera lisa (0.03–0.05)
                            # bajar si no sientes baches reales (0.005–0.01)
+texture_gain = 18000       # textura continua según movimiento de suspensión
+texture_threshold = 0.0015 # ignora ruido pequeño de telemetría
+texture_max = 1200         # límite suave de vibración de carretera
+
+[ffb.impacts]
+enabled = true             # golpe al aterrizar después de perder contacto
+landing_gain = 2500
+landing_max = 4000
+
+[ffb.collisions]
+enabled = true             # infiere choques por cambios bruscos de aceleración
+jerk_threshold = 1.0       # alto para evitar falsos positivos
+gain = 1800
+max = 4500
+
+[ffb.braking]
+enabled = true             # añade peso y un pulso pequeño al frenar
+damper_gain = 1400
+pulse_gain = 900
 
 [ffb.weight]
 enabled = true             # FFB más pesado con carga, más ligero vacío

@@ -30,6 +30,9 @@ pub struct FfbConfig {
     pub lateral: LateralConfig,
     pub vibration: VibrationConfig,
     pub surface: SurfaceConfig,
+    pub impacts: ImpactConfig,
+    pub collisions: CollisionConfig,
+    pub braking: BrakingConfig,
     pub weight: WeightConfig,
 }
 
@@ -77,13 +80,43 @@ pub struct SurfaceConfig {
     pub bump_gain: f32,
     pub bump_duration_ms: u16,
     pub bump_threshold: f32,
+    pub texture_gain: f32,
+    pub texture_threshold: f32,
+    pub texture_max: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct ImpactConfig {
+    pub enabled: bool,
+    pub landing_gain: f32,
+    pub landing_max: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct CollisionConfig {
+    pub enabled: bool,
+    pub jerk_threshold: f32,
+    pub gain: f32,
+    pub max: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct BrakingConfig {
+    pub enabled: bool,
+    pub damper_gain: f32,
+    pub pulse_gain: f32,
 }
 
 // ── Defaults ─────────────────────────────────────────────────────
 
 impl Default for Config {
     fn default() -> Self {
-        Self { ffb: FfbConfig::default() }
+        Self {
+            ffb: FfbConfig::default(),
+        }
     }
 }
 
@@ -97,6 +130,9 @@ impl Default for FfbConfig {
             lateral: LateralConfig::default(),
             vibration: VibrationConfig::default(),
             surface: SurfaceConfig::default(),
+            impacts: ImpactConfig::default(),
+            collisions: CollisionConfig::default(),
+            braking: BrakingConfig::default(),
             weight: WeightConfig::default(),
         }
     }
@@ -104,25 +140,46 @@ impl Default for FfbConfig {
 
 impl Default for SpringConfig {
     fn default() -> Self {
-        Self { base: 2000.0, per_kmh: 150.0, max: 18000.0, threshold: 1500.0 }
+        Self {
+            base: 2000.0,
+            per_kmh: 150.0,
+            max: 18000.0,
+            threshold: 1500.0,
+        }
     }
 }
 
 impl Default for DamperConfig {
     fn default() -> Self {
-        Self { base: 1000.0, per_kmh: 80.0, max: 10000.0, threshold: 1000.0 }
+        Self {
+            base: 1000.0,
+            per_kmh: 80.0,
+            max: 10000.0,
+            threshold: 1000.0,
+        }
     }
 }
 
 impl Default for LateralConfig {
     fn default() -> Self {
-        Self { gain: 2000.0, max: 10000.0, smoothing: 0.3, deadzone: 300.0, threshold: 500.0 }
+        Self {
+            gain: 2000.0,
+            max: 10000.0,
+            smoothing: 0.3,
+            deadzone: 300.0,
+            threshold: 500.0,
+        }
     }
 }
 
 impl Default for VibrationConfig {
     fn default() -> Self {
-        Self { enabled: false, rpm_gain: 0.5, idle_amplitude: 500.0, max_amplitude: 3000.0 }
+        Self {
+            enabled: false,
+            rpm_gain: 0.5,
+            idle_amplitude: 500.0,
+            max_amplitude: 3000.0,
+        }
     }
 }
 
@@ -136,13 +193,56 @@ pub struct WeightConfig {
 
 impl Default for WeightConfig {
     fn default() -> Self {
-        Self { enabled: true, reference_mass: 20000.0, max_multiplier: 1.8 }
+        Self {
+            enabled: true,
+            reference_mass: 20000.0,
+            max_multiplier: 1.8,
+        }
     }
 }
 
 impl Default for SurfaceConfig {
     fn default() -> Self {
-        Self { enabled: false, bump_gain: 1.0, bump_duration_ms: 80, bump_threshold: 0.015 }
+        Self {
+            enabled: false,
+            bump_gain: 1.0,
+            bump_duration_ms: 80,
+            bump_threshold: 0.015,
+            texture_gain: 18000.0,
+            texture_threshold: 0.0015,
+            texture_max: 1800.0,
+        }
+    }
+}
+
+impl Default for ImpactConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            landing_gain: 3500.0,
+            landing_max: 5000.0,
+        }
+    }
+}
+
+impl Default for CollisionConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            jerk_threshold: 0.9,
+            gain: 2200.0,
+            max: 6000.0,
+        }
+    }
+}
+
+impl Default for BrakingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            damper_gain: 1800.0,
+            pulse_gain: 1400.0,
+        }
     }
 }
 
@@ -196,16 +296,22 @@ impl ConfigLoader {
 fn find_config(explicit: Option<&str>) -> Option<PathBuf> {
     if let Some(p) = explicit {
         let path = PathBuf::from(p);
-        if path.exists() { return Some(path); }
+        if path.exists() {
+            return Some(path);
+        }
     }
 
     if let Some(home) = std::env::var_os("HOME") {
         let p = Path::new(&home).join(".config/g923/g923.toml");
-        if p.exists() { return Some(p); }
+        if p.exists() {
+            return Some(p);
+        }
     }
 
     let local = PathBuf::from("g923.toml");
-    if local.exists() { return Some(local); }
+    if local.exists() {
+        return Some(local);
+    }
 
     None
 }
@@ -263,16 +369,36 @@ idle_amplitude = 500       # vibración en idle (motor encendido, parado)
 max_amplitude = 3000       # vibración máxima a RPM alto
 
 [ffb.surface]
-enabled = false            # habilitar baches por deflexión de suspensión
-bump_gain = 1.0            # intensidad de los baches
+enabled = true             # baches, bordillos y textura por suspensión
+bump_gain = 0.30           # intensidad conservadora de baches/bordillos
 bump_duration_ms = 80      # duración de cada pulso de bache
-bump_threshold = 0.015     # cambio mínimo en suspensión para disparar bache
+bump_threshold = 0.010     # cambio mínimo en suspensión para disparar bache
                            # subir si sientes pulsos en carretera lisa (0.03–0.05)
                            # bajar si no sientes baches reales (0.005–0.01)
+texture_gain = 18000       # vibración continua según movimiento de suspensión
+texture_threshold = 0.0015 # ignora ruido pequeño de telemetría
+texture_max = 1800         # límite suave de vibración de carretera
+
+[ffb.impacts]
+enabled = true             # golpe al volver a tocar suelo
+landing_gain = 3500        # fuerza por rueda que aterriza
+landing_max = 5000         # límite conservador
+
+[ffb.collisions]
+enabled = true             # infiere choques por cambios bruscos de aceleración
+jerk_threshold = 0.9       # subir si hay falsos golpes; bajar si no detecta choques
+gain = 2200
+max = 6000
+
+[ffb.braking]
+enabled = true             # añade peso al volante y un pulso al pisar freno
+damper_gain = 1800         # amortiguación extra con el pedal
+pulse_gain = 1400          # pequeño pulso al aplicar el freno
 
 [ffb.weight]
 enabled = true             # FFB más pesado con carga, más ligero vacío
 reference_mass = 20000     # kg de referencia (a esta carga, multiplicador ≈ 1.5)
 max_multiplier = 1.8       # tope del multiplicador con carga muy pesada
-"#.to_string()
+"#
+    .to_string()
 }

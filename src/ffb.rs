@@ -9,7 +9,7 @@
 // returns the device-assigned slot in response[0], and the host uses
 // that slot id for SetEffectState / DestroyEffect.
 
-use crate::hidpp::{Error, HidppDevice, FEATURE_ID_FORCE_FEEDBACK};
+use crate::hidpp::{Error, HidppDevice, WheelModel, FEATURE_ID_FORCE_FEEDBACK};
 
 // Function indices within feature 0x8123.
 pub const FN_GET_INFO: u8 = 0;
@@ -36,8 +36,12 @@ pub const EFFECT_INERTIA: u8 = 0x09;
 pub const EFFECT_RAMP: u8 = 0x0A;
 
 // Playback states for SetEffectState.
-pub const STATE_STOP: u8 = 0;
-pub const STATE_PLAY: u8 = 1;
+// EXPERIMENTAL_G920_PORT_V1: HID++ 0x8123 states used by the G920/Linux reference.
+pub const STATE_STOP: u8 = 1;
+pub const STATE_PLAY: u8 = 2;
+// Preserve the empirically observed values used by the existing G923 path.
+const G923_STATE_STOP: u8 = 0;
+const G923_STATE_PLAY: u8 = 1;
 
 /// OR-able into the effect type byte. When set, the effect starts
 /// playing immediately on DownloadEffect — no separate SetEffectState
@@ -76,6 +80,33 @@ impl<'a> ForceFeedback<'a> {
 
     pub fn feature_index(&self) -> u8 {
         self.index
+    }
+
+    fn effect_type_for_model(&self, base: u8) -> u8 {
+        if self.dev.model().uses_g923_quirks() {
+            base | EFFECT_AUTOSTART
+        } else {
+            base
+        }
+    }
+
+    fn directional_value_for_model(&self, value: i16) -> i16 {
+        if self.dev.model().uses_g923_quirks() {
+            value.saturating_neg()
+        } else {
+            value
+        }
+    }
+
+    fn finish_download(&self, response: [u8; 16]) -> Result<u8, Error> {
+        let slot = response[0];
+        if self.dev.model() == WheelModel::G920 {
+            if let Err(error) = self.play(slot) {
+                let _ = self.destroy(slot);
+                return Err(error);
+            }
+        }
+        Ok(slot)
     }
 
     pub fn get_info(&self) -> Result<FfbInfo, Error> {
@@ -145,10 +176,10 @@ impl<'a> ForceFeedback<'a> {
         fade_level: u8,
         fade_ms: u16,
     ) -> Result<u8, Error> {
-        let wire_force = force.saturating_neg();
+        let wire_force = self.directional_value_for_model(force);
 
         let mut p = [0u8; 14];
-        p[1] = EFFECT_CONSTANT | EFFECT_AUTOSTART;
+        p[1] = self.effect_type_for_model(EFFECT_CONSTANT);
         p[2] = (duration_ms >> 8) as u8;
         p[3] = (duration_ms & 0xFF) as u8;
         let force_bits = wire_force as u16;
@@ -161,7 +192,7 @@ impl<'a> ForceFeedback<'a> {
         p[12] = (fade_ms >> 8) as u8;
         p[13] = (fade_ms & 0xFF) as u8;
         let res = self.dev.send_sync(self.index, FN_DOWNLOAD_EFFECT, &p)?;
-        Ok(res[0])
+        self.finish_download(res)
     }
 
     /// Upload a periodic sine effect for engine vibration.
@@ -179,7 +210,7 @@ impl<'a> ForceFeedback<'a> {
         offset: i16,
     ) -> Result<u8, Error> {
         let mut p = [0u8; 14];
-        p[1] = EFFECT_PERIODIC_SINE | EFFECT_AUTOSTART;
+        p[1] = self.effect_type_for_model(EFFECT_PERIODIC_SINE);
         // p[2..3] = duration = 0 (infinite)
         // p[4..5] = delay = 0
         let mag = magnitude as u16;
@@ -192,7 +223,7 @@ impl<'a> ForceFeedback<'a> {
         p[11] = (period_ms & 0xFF) as u8;
         // p[12..13] = phase = 0
         let res = self.dev.send_sync(self.index, FN_DOWNLOAD_EFFECT, &p)?;
-        Ok(res[0])
+        self.finish_download(res)
     }
 
     /// GetGlobalGains → (gain, boost). Both u16 BE.
@@ -233,21 +264,28 @@ impl<'a> ForceFeedback<'a> {
     /// On the G923 Xbox, force playback is started via the `EFFECT_AUTOSTART`
     /// bit on DownloadEffect (see `upload_constant`).
     pub fn play(&self, slot: u8) -> Result<(), Error> {
+        let state = match self.dev.model() {
+            WheelModel::G920 => STATE_PLAY,
+            WheelModel::G923Xbox => G923_STATE_PLAY,
+        };
         self.dev
-            .send_sync(self.index, FN_SET_EFFECT_STATE, &[slot, STATE_PLAY])?;
+            .send_sync(self.index, FN_SET_EFFECT_STATE, &[slot, state])?;
         Ok(())
     }
 
     /// **Note**: see `play()` — silently ignored on G923 Xbox.
     pub fn stop(&self, slot: u8) -> Result<(), Error> {
+        let state = match self.dev.model() {
+            WheelModel::G920 => STATE_STOP,
+            WheelModel::G923Xbox => G923_STATE_STOP,
+        };
         self.dev
-            .send_sync(self.index, FN_SET_EFFECT_STATE, &[slot, STATE_STOP])?;
+            .send_sync(self.index, FN_SET_EFFECT_STATE, &[slot, state])?;
         Ok(())
     }
 
     pub fn destroy(&self, slot: u8) -> Result<(), Error> {
-        self.dev
-            .send_sync(self.index, FN_DESTROY_EFFECT, &[slot])?;
+        self.dev.send_sync(self.index, FN_DESTROY_EFFECT, &[slot])?;
         Ok(())
     }
 
@@ -279,11 +317,11 @@ impl<'a> ForceFeedback<'a> {
     ) -> Result<u8, Error> {
         let left_coeff_wire = left_coeff as u16;
         let right_coeff_wire = right_coeff as u16;
-        let center_wire = center.saturating_neg() as u16;
+        let center_wire = self.directional_value_for_model(center) as u16;
 
         let mut p = [0u8; 18];
         // p[0] = slot (0 = let device pick)
-        p[1] = effect_type | EFFECT_AUTOSTART;
+        p[1] = self.effect_type_for_model(effect_type);
         // p[2..5] = duration + delay = 0 (infinite, no delay)
 
         // left_saturation: upper 15 bits stored, BE
@@ -306,7 +344,7 @@ impl<'a> ForceFeedback<'a> {
         p[17] = ((right_saturation >> 1) & 0xFF) as u8;
 
         let res = self.dev.send_sync(self.index, FN_DOWNLOAD_EFFECT, &p)?;
-        Ok(res[0])
+        self.finish_download(res)
     }
 
     /// Symmetric spring autocenter. Both sides use the same coefficient

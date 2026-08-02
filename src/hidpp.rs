@@ -12,7 +12,37 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 pub const LOGITECH_VID: u16 = 0x046d;
+// EXPERIMENTAL_G920_PORT_V1: G920 and G923 Xbox both expose HID++ force feedback,
+// but their model-specific wire quirks are different.
+pub const G920_PID: u16 = 0xc262;
 pub const G923_XBOX_PID: u16 = 0xc26e;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WheelModel {
+    G920,
+    G923Xbox,
+}
+
+impl WheelModel {
+    pub fn from_product_id(product_id: u16) -> Option<Self> {
+        match product_id {
+            G920_PID => Some(Self::G920),
+            G923_XBOX_PID => Some(Self::G923Xbox),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::G920 => "Logitech G920",
+            Self::G923Xbox => "Logitech G923 Xbox",
+        }
+    }
+
+    pub fn uses_g923_quirks(self) -> bool {
+        matches!(self, Self::G923Xbox)
+    }
+}
 
 pub const HIDPP_USAGE_PAGE: u16 = 0xFF43;
 pub const HIDPP_LONG_USAGE: u16 = 0x0602;
@@ -65,7 +95,7 @@ impl fmt::Display for Error {
         match self {
             Error::Hid(e) => write!(f, "HID I/O error: {e}"),
             Error::DeviceNotFound => {
-                write!(f, "G923 Xbox HID++ long collection not found")
+                write!(f, "supported Logitech HID++ long collection not found (G920/G923 Xbox)")
             }
             Error::Timeout {
                 feature_idx,
@@ -135,28 +165,39 @@ impl FeatureInfo {
 
 pub struct HidppDevice {
     dev: HidDevice,
+    model: WheelModel,
     sw_id: u8,
     timeout: Duration,
 }
 
 impl HidppDevice {
-    /// Open the G923 HID++ long collection.
+    /// Open the HID++ long collection for a supported Logitech wheel.
     pub fn open(api: &HidApi) -> Result<Self, Error> {
         let info = api
             .device_list()
             .find(|d| {
                 d.vendor_id() == LOGITECH_VID
-                    && d.product_id() == G923_XBOX_PID
+                    && WheelModel::from_product_id(d.product_id()).is_some()
                     && d.usage_page() == HIDPP_USAGE_PAGE
                     && d.usage() == HIDPP_LONG_USAGE
             })
             .ok_or(Error::DeviceNotFound)?;
+        let model = WheelModel::from_product_id(info.product_id()).ok_or(Error::DeviceNotFound)?;
         let dev = info.open_device(api)?;
         Ok(Self {
             dev,
+            model,
             sw_id: DEFAULT_SW_ID,
             timeout: DEFAULT_TIMEOUT,
         })
+    }
+
+    pub fn model(&self) -> WheelModel {
+        self.model
+    }
+
+    pub fn model_name(&self) -> &'static str {
+        self.model.name()
     }
 
     pub fn set_timeout(&mut self, timeout: Duration) {
@@ -230,11 +271,7 @@ impl HidppDevice {
             }
 
             // Error frame: buf[2]=0x8F, buf[3]=feature_idx, buf[4]=func_swid, buf[5]=code
-            if buf[2] == ERROR_FEATURE
-                && n >= 6
-                && buf[3] == feature_idx
-                && buf[4] == func_swid
-            {
+            if buf[2] == ERROR_FEATURE && n >= 6 && buf[3] == feature_idx && buf[4] == func_swid {
                 return Err(Error::Protocol {
                     feature_idx,
                     function,

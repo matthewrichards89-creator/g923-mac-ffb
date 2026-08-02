@@ -2,6 +2,28 @@
 
 # g923-mac-ffb
 
+> **Community fork:** This branch adds experimentally validated Logitech G920 support and environmental force feedback for ETS2 while preserving the original G923 Xbox path. It is forked from [CesarOvilla/g923-mac-ffb](https://github.com/CesarOvilla/g923-mac-ffb); see [CREDITS.md](CREDITS.md) for detailed attribution and the licensing note.
+
+## G920 + ETS2 environmental feedback
+
+The external daemon can now detect a Logitech G920 (`046d:c262`) and keeps the existing G923 Xbox HID++ behaviour model-specific. Using the SCS telemetry already exported by the plug-in, it adds configurable:
+
+- engine vibration and continuous road-surface texture;
+- asymmetric suspension bumps and kerb pulses;
+- landing impacts from wheel ground-contact transitions;
+- collision impulses inferred from abrupt acceleration changes;
+- extra steering damping and a short pulse during braking.
+
+The included `g923.toml` is deliberately conservative. `profiles/g920-strong.toml` contains the much stronger, hardware-tested profile. Secure the wheel to the desk, keep thumbs outside the rim, and begin with the conservative profile.
+
+The safe launch order is important: start ETS2 first, wait for the game to initialise the wheel, and only then start `g923-daemon`. The beginner launcher in `dist/Launch ETS2 with G920 FFB.command` follows that order and always uses `~/.config/g923/g923.toml`.
+
+### Current limitations
+
+- G920 support has been physically tested by the fork maintainer; G923 compatibility is preserved in code but these new effects should receive wider hardware testing.
+- ETS2 does not provide explicit “kerb” or “collision” events through the current bridge. Those effects are conservative inferences from suspension, ground-contact, pedal, and acceleration telemetry.
+- The upstream project currently has no licence file. See the licensing note in `CREDITS.md` before redistributing this fork outside GitHub.
+
 **Force Feedback for the Logitech G923 Racing Wheel (Xbox) on macOS Apple Silicon.**
 
 100% userspace driver — no DriverKit, no kexts, no paid developer account. Works with American Truck Simulator and Euro Truck Simulator 2.

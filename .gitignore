@@ -1,3 +1,5 @@
 /target
 Cargo.lock
 .DS_Store
+.environment-ffb-backup/
+.g920-port-backup/

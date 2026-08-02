@@ -64,6 +64,14 @@ path = "src/cli.rs"
 name = "g923-daemon"
 path = "src/daemon.rs"
 
+# G920 diagnostics and guarded low-force hardware test
+[[bin]]
+name = "g920-check"
+path = "src/g920_check.rs"
+
+[[bin]]
+name = "g920-safe-test"
+path = "src/g920_safe_test.rs"
 
 [dependencies]
 hidapi = { version = "2.6", features = ["linux-static-hidraw", "macos-shared-device"] }
