@@ -4,6 +4,8 @@
 
 > **Community fork:** This branch adds experimentally validated Logitech G920 support and environmental force feedback for ETS2 while preserving the original G923 Xbox path. It is forked from [CesarOvilla/g923-mac-ffb](https://github.com/CesarOvilla/g923-mac-ffb); see [CREDITS.md](CREDITS.md) for detailed attribution and the licensing note.
 
+> **New to coding?** Start with the [complete beginner's G920 + ETS2 guide](BEGINNER_G920_GUIDE.md). It explains every click, the macOS warning, the first safe test, stronger settings, and troubleshooting.
+
 ## G920 + ETS2 environmental feedback
 
 The external daemon can now detect a Logitech G920 (`046d:c262`) and keeps the existing G923 Xbox HID++ behaviour model-specific. Using the SCS telemetry already exported by the plug-in, it adds configurable:
@@ -52,6 +54,10 @@ This project communicates directly with the G923 via **HID++ 4.2** (Logitech's p
 | **Constant Force** | Lateral force in turns | Feel the G-forces in curves |
 | **Periodic Sine** | Engine vibration by RPM | Feel the engine rumble |
 | **Bumps** | Suspension deflection pulses | Road bumps and surface changes |
+| **Road texture** | Filtered suspension activity | Continuous surface vibration |
+| **Landing impact** | Wheel contact transition | Feel hard landings |
+| **Collision impulse** | Acceleration-change inference | Stronger impact feedback |
+| **Braking** | Pedal-based damping + pulse | Heavier wheel under braking |
 | **Weight** | Cargo mass multiplier | Loaded truck = heavier steering |
 | Friction | Constant drag | Available in the library |
 | Inertia | Virtual mass | Available in the library |
@@ -60,16 +66,18 @@ This project communicates directly with the G923 via **HID++ 4.2** (Logitech's p
 
 - **Apple Silicon Mac** (M1, M2, M3, M4)
 - **macOS Sonoma 14+** (tested on macOS 26.4/Tahoe)
-- **Logitech G923 Racing Wheel**, **Xbox/PC** variant (PID `0xc26e`)
+- **Logitech G923 Xbox/PC** (PID `0xc26e`) or experimentally supported **Logitech G920** (PID `0xc262`)
 - **Rust** toolchain (to build from source)
 - **American Truck Simulator** or **Euro Truck Simulator 2** via Steam
 - **clang** (included with Xcode Command Line Tools) for the C plugin
 
 > **Note**: this project targets the **Xbox** variant of the G923 (`0xc26e`), not the PlayStation variant (`0xc266`). The PS variant uses a different protocol — use [fffb](https://github.com/eddieavd/fffb) for that one.
 
-## Quick Install (from DMG)
+## Quick Install (upstream G923 only)
 
 Download the latest `.dmg` from [Releases](../../releases), open it, and double-click **"Instalar.command"**. It copies all binaries, sets up the config, and installs the auto-start service. Then just open ATS and drive.
+
+> **G920 users:** do not use the existing upstream DMG. Follow the [beginner G920 guide](BEGINNER_G920_GUIDE.md) and use the ETS2-first launcher included in this fork.
 
 ## Build from Source
 
